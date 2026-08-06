@@ -1,7 +1,5 @@
 numpy<2
-pandas
+torch==2.1.2
+nnunetv2==2.3.1
+SimpleITK==2.3.1
 opencv-python==4.10.0.84
-SimpleITK
-scipy
-matplotlib
-scikit-image

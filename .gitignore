@@ -1,1 +1,6 @@
 nnUNet_results/
+nnUNet_raw/
+nnUNet_preprocessed/
+outputs/
+__pycache__/
+*.py[cod]
