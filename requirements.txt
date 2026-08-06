@@ -1,7 +1,0 @@
-numpy<2
-pandas
-opencv-python==4.10.0.84
-SimpleITK
-scipy
-matplotlib
-scikit-image
