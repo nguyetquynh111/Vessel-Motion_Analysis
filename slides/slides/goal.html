@@ -1,0 +1,22 @@
+<section id="goal" class="cover" data-transition="fade">
+<p class="eyebrow">Coronary angiography · vessel motion</p>
+<h1 class="title">Tracking contrast density through the frames</h1>
+<p class="lede">Goal: follow one bifurcation from frame to frame and plot how much contrast sits on it.</p>
+<div class="coverRow">
+<img src="/_blob/1d1919fb34354f16997b6eb52de97a2d" alt="Review platform: per video, the original frame, AI overlay and mask with cyan bifurcation points, and the density chart over source frames">
+<div class="stats">
+<div class="stat" style="--i:0"><p class="big">6</p><p class="cap">LAD videos, each one card in the review platform</p></div>
+<div class="stat" style="--i:1"><p class="big">t − 5 → t + 25</p><p class="cap">31 frames per video; t = frame with the largest vessel tree</p></div>
+<div class="stat" style="--i:2"><p class="big">1 value / frame</p><p class="cap">Sum density at the chosen cyan point, drawn as the chart</p></div>
+</div>
+</div>
+<aside>Hello everyone. Today I will show how we measure contrast in a coronary artery over time.
+
+When contrast is injected, the artery turns dark on the angiogram, and a few seconds later it washes out. If we can measure how dark one spot of the vessel is in every frame, we get a curve of contrast over time at that spot. Getting that curve is the goal of this work.
+
+We worked on six LAD videos. For each video we choose one reference frame, called t: the frame where the vessel tree looks biggest, so the frame with the most contrast. Around it we take a short window, five frames before and twenty-five frames after, thirty-one frames in total.
+
+On the left is the review platform we built. Each card is one video: the original frame, the AI overlay in green, and the segmentation mask. The cyan points are the places we can follow. The amber circle is the exact area we measure, and the chart under it gives one density value for every frame. Clicking another cyan point switches the chart to that point.
+
+Next I will go through the method, step by step.</aside>
+</section>

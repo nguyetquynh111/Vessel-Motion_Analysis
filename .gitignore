@@ -4,3 +4,7 @@ nnUNet_preprocessed/
 outputs/
 __pycache__/
 *.py[cod]
+logs/
+platform/
+data/
+ICA_NJ_BinarySeg/

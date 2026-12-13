@@ -1,0 +1,167 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Tracking Contrast Density Through the Frames</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&display=swap"><link rel="stylesheet" href="deck.css"><style>*{margin:0}body{background:#888;display:flex;flex-direction:column;align-items:center;gap:40px;padding:40px 0}body>section{width:1920px;height:1080px;box-sizing:border-box;overflow:hidden;position:relative;flex:none}aside{display:none}</style></head><body>
+<section id="goal" class="cover" data-transition="fade">
+<p class="eyebrow">Coronary angiography · vessel motion</p>
+<h1 class="title">Tracking contrast density through the frames</h1>
+<p class="lede">Goal: follow one bifurcation from frame to frame and plot how much contrast sits on it.</p>
+<div class="coverRow">
+<img src="figures/platform.png" alt="Review platform: per video, the original frame, AI overlay and mask with cyan bifurcation points, and the density chart over source frames">
+<div class="stats">
+<div class="stat" style="--i:0"><p class="big">6</p><p class="cap">LAD videos, each one card in the review platform</p></div>
+<div class="stat" style="--i:1"><p class="big">t − 5 → t + 25</p><p class="cap">31 frames per video; t = frame with the largest vessel tree</p></div>
+<div class="stat" style="--i:2"><p class="big">1 value / frame</p><p class="cap">Sum density at the chosen cyan point, drawn as the chart</p></div>
+</div>
+</div>
+<aside>Hello everyone. Today I will show how we measure contrast in a coronary artery over time.
+
+When contrast is injected, the artery turns dark on the angiogram, and a few seconds later it washes out. If we can measure how dark one spot of the vessel is in every frame, we get a curve of contrast over time at that spot. Getting that curve is the goal of this work.
+
+We worked on six LAD videos. For each video we choose one reference frame, called t: the frame where the vessel tree looks biggest, so the frame with the most contrast. Around it we take a short window, five frames before and twenty-five frames after, thirty-one frames in total.
+
+On the left is the review platform we built. Each card is one video: the original frame, the AI overlay in green, and the segmentation mask. The cyan points are the places we can follow. The amber circle is the exact area we measure, and the chart under it gives one density value for every frame. Clicking another cyan point switches the chart to that point.
+
+Next I will go through the method, step by step.</aside>
+</section>
+
+<section id="pipeline" data-transition="fade">
+<p class="eyebrow">Method · overview</p>
+<h2 class="title">Six steps from video to density curve</h2>
+<p class="lede">Steps 1–4 run on each frame; step 5 links frames; step 6 gives the number that is plotted.</p>
+<div class="flow">
+<div class="step" style="--i:0"><p class="num">01</p><h3>Pick t</h3><p class="cap">Frame with the largest segmented vessel area.</p><p class="out">Window t−5 → t+25</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:1"><p class="num">02</p><h3>Segment</h3><p class="cap">nnU-Net mask; specks and holes under 64 px removed.</p><p class="out">Vessel mask</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:2"><p class="num">03</p><h3>Centerline</h3><p class="cap">Thin to 1 px, cut spurs under 15 px, marker every 5 px.</p><p class="out">Skeleton</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:3"><p class="num">04</p><h3>Bifurcations</h3><p class="cap">Junctions with exactly 3 branches, with branch angles and widths.</p><p class="out">Cyan points</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:4"><p class="num">05</p><h3>Match</h3><p class="cap">Link each point to the next frame by distance, angle and width.</p><p class="out">Same ID over time</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:5"><p class="num">06</p><h3>Measure</h3><p class="cap">Sum density in a 10 px circle at the point.</p><p class="out">Density curve</p></div>
+</div>
+<div class="notes">
+<div class="note"><h3>Why start at t</h3><p>The tree is fullest of contrast there, so most bifurcations are visible.</p></div>
+<div class="note"><h3>Repeated frames</h3><p>Screen recordings repeat ~55% of frames; a repeat reuses the earlier result.</p></div>
+<div class="note"><h3>No optical flow</h3><p>Points are re-detected in every frame and matched, not pushed by flow.</p></div>
+</div>
+<aside>Here is the whole method in six steps.
+
+One, pick t, the frame with the largest vessel area. We work from five frames before it to twenty-five frames after.
+
+Two, segment. An nnU-Net model marks every vessel pixel in every frame. We remove tiny specks and fill tiny holes, under sixty-four pixels.
+
+Three, centerline. We thin each vessel to a line one pixel wide, cut off short spurs, and place a point every five pixels along it.
+
+Four, bifurcations. Wherever exactly three branches meet, we have a bifurcation. For each one we keep the direction and the width of its three branches, a kind of fingerprint.
+
+Five, match. We link each bifurcation to the same bifurcation in the next frame, so it keeps the same ID over time. This is the hardest step, and I will come back to it.
+
+Six, measure. Around the matched point we sum how dark the pixels are inside a small circle. That gives one value per frame, and all the values together give the curve.
+
+Three notes at the bottom. We start at t because that is where the most bifurcations are visible. The videos are screen recordings, so about half of the frames are exact repeats, and a repeat simply reuses the result of the frame before. And we do not use optical flow: points are detected again in every frame and then matched.</aside>
+</section>
+
+<section id="method" data-transition="fade">
+<p class="eyebrow">Method · one frame</p>
+<h2 class="title">From one video frame to a density value</h2>
+<div class="figs">
+<div class="fig" style="--i:0"><img class="shot whole" src="figures/s1_frame.jpg" alt="Angiogram frame t with an amber box around one bifurcation"><div class="body"><p class="num">01</p><h3>Frame t</h3><p class="cap">Largest vessel tree in the video (frame 50).</p></div></div>
+<div class="fig" style="--i:1"><img class="shot whole" src="figures/s2_segment.jpg" alt="The same frame with the segmented vessels in green"><div class="body"><p class="num">02</p><h3>Segment</h3><p class="cap">nnU-Net vessel mask (green).</p></div></div>
+<div class="fig" style="--i:2"><img class="shot" src="figures/s3_centerline.png" alt="Zoomed mask with the centerline as a white line, cyan points split from it every 5 pixels, and the 10 pixel density circle in amber around the chosen point"><div class="body"><p class="num">03</p><h3>Centerline</h3><p class="cap">White line = centerline. Cyan = its points, every 5 px. Amber = 10 px ROI.</p></div></div>
+<div class="fig" style="--i:3"><img class="shot" src="figures/s4_roi.png" alt="Zoomed original image with the 10 pixel density circle around the chosen point"><div class="body"><p class="num">04</p><h3>Measure</h3><p class="cap">Σ (255 − pixel) inside the amber 10 px circle.</p></div></div>
+</div>
+<aside>This slide shows the same steps on one real frame, video B4 at frame fifty, which is t.
+
+Picture one is the raw frame. The amber box marks the area we zoom into for pictures three and four.
+
+Picture two is the segmentation. Everything green is vessel according to the model. The straight vertical line is the catheter.
+
+Picture three is the zoom. The grey shape is the vessel mask, the white line is its centerline, and the cyan points are placed along that line every five pixels. The amber circle is around the point we follow, here a bifurcation where three branches meet.
+
+Picture four is the same spot on the original image. The amber circle has a radius of ten pixels, about the width of the vessel. We take every pixel inside it, compute two hundred fifty-five minus its grey value, and add them up. A darker vessel, meaning more contrast, gives a bigger number.
+
+So one frame gives one number. The difficult part is doing it on the same spot in the next frame, because the heart keeps moving.</aside>
+</section>
+
+<section id="tracking" data-transition="fade">
+<p class="eyebrow">Method · through the frames</p>
+<h2 class="title">Following one point from t − 5 to t + 25</h2>
+<div class="strip8">
+<div class="frame" style="--i:0"><img src="figures/n45.jpg" alt="Frame 45, point detected, amber circle"><p class="flabel"><b>45</b> · t − 5</p></div>
+<div class="frame" style="--i:1"><img src="figures/n50.jpg" alt="Frame 50, point detected, amber circle"><p class="flabel"><b>50</b> · t</p></div>
+<div class="frame" style="--i:2"><img src="figures/n51.jpg" alt="Frame 51, point detected, amber circle"><p class="flabel"><b>51</b> · t + 1</p></div>
+<div class="frame" style="--i:3"><img src="figures/n56.jpg" alt="Frame 56, point detected, amber circle"><p class="flabel"><b>56</b> · t + 6</p></div>
+<div class="frame" style="--i:4"><img src="figures/n62.jpg" alt="Frame 62, point detected, amber circle"><p class="flabel"><b>62</b> · t + 12</p></div>
+<div class="frame" style="--i:5"><img src="figures/n68.jpg" alt="Frame 68, point kept by template matching, violet circle"><p class="flabel"><b>68</b> · t + 18</p></div>
+<div class="frame" style="--i:6"><img src="figures/n72.jpg" alt="Frame 72, point kept by template matching, violet circle"><p class="flabel"><b>72</b> · t + 22</p></div>
+<div class="frame" style="--i:7"><img src="figures/n75.jpg" alt="Frame 75, point detected, amber circle"><p class="flabel"><b>75</b> · t + 25</p></div>
+</div>
+<p class="legendLine">Video B4, point B15, crops centred on it. <span class="amber">Amber</span>: found as a bifurcation. <span class="violet">Violet</span>: kept by template matching.</p>
+<div class="steps4">
+<div class="note"><h3>1 · Detect</h3><p>Each new frame: find every point where 3 branches meet.</p></div>
+<div class="note"><h3>2 · Predict</h3><p>Clearly matching neighbours show how the heart moved; shift the point too.</p></div>
+<div class="note"><h3>3 · Match</h3><p>Within 25 px of the prediction: closest position, branch angles, widths.</p></div>
+<div class="note"><h3>4 · If missed</h3><p>Search the old image patch (violet); fill gaps ≤ 10 frames; else blank.</p></div>
+</div>
+<div class="chartRow">
+<img class="chart" src="figures/example_chart.png" alt="Sum density of B15 from frame 45 to 75, about 51,000 to 56,000; dashed line at t">
+<p>Density in the circle, every frame. Only 12 of the 31 frames are new images; the screen recording repeats the rest, and a repeat reuses the earlier result.</p>
+</div>
+<aside>This is the key slide: how we keep following the same point while the heart moves.
+
+The eight pictures are the same point, B15 in video B4, from five frames before t to twenty-five frames after. Each picture is centred on the point. Amber means we found it again as a bifurcation in that frame. Violet, at t plus eighteen and t plus twenty-two, means we could not find it as a bifurcation, but we still found the same image patch.
+
+Here is how we go from one frame to the next, in four steps.
+
+One, detect. In every new frame we find all bifurcations again, from scratch.
+
+Two, predict. Between t and t plus one, for example, the heart moved this point by about twenty-five pixels. So looking where it was is not enough. Instead, we look at the neighbouring points that are easy to match, because they are close and have the same shape. They tell us how this part of the heart moved, and we shift our point the same way. In that example the prediction ended up less than five pixels from the right answer.
+
+Three, match. We only consider points within twenty-five pixels of the prediction, and we pick the one whose position, branch angles and branch widths are closest. All points are assigned together, so two tracks can never take the same point.
+
+Four, if nothing matches. We search for the small image patch around its last position. If that also fails, we fill short gaps of up to ten frames, and otherwise we leave the frame empty rather than guess.
+
+The chart shows the result: density in the amber circle for every frame. One last detail: only twelve of these thirty-one frames are new images. The rest are repeats from the screen recording and reuse the earlier result.</aside>
+</section>
+
+<section id="density" data-transition="fade">
+<p class="eyebrow">Method · the measured value</p>
+<h2 class="title">What one point on the chart means</h2>
+<div class="defRow">
+<div class="defLeft">
+<img src="figures/s4_roi.png" alt="Chosen cyan point with the 10 pixel density circle in amber, about one vessel wide">
+<p class="formula">Σ (255 − I), r ≤ 10 px</p>
+<p class="cap">I = grey value 0–255. The circle is 20 px across, about one vessel width (6–15 px). Darker vessel, more contrast, higher sum.</p>
+</div>
+<table class="states">
+<tr><th>Point on the chart</th><th>Where the position comes from</th></tr>
+<tr><td class="k">Detected</td><td>A bifurcation found in this frame and matched to the track.</td></tr>
+<tr><td class="k">Template-tracked</td><td>No match; the patch from the last detection found again (NCC ≥ 0.8).</td></tr>
+<tr><td class="v">Interpolated</td><td>Gap of up to 10 frames; position between known ones. Violet dot, no line.</td></tr>
+<tr><td class="k">Not tracked</td><td>Left blank, never guessed.</td></tr>
+</table>
+</div>
+<aside>What exactly is one point on the chart?
+
+On the left: the value is the sum of two hundred fifty-five minus the grey value, over every pixel inside the amber circle. The circle has a radius of ten pixels, so twenty pixels across, about one vessel width. A darker vessel, meaning more contrast, gives a higher value. Because the circle is the same size in every frame, values can be compared over time.
+
+On the right is where the position in each frame comes from. Detected: the bifurcation was found in that frame and matched. Template-tracked: no bifurcation matched, but the image patch from the last detection was found again with a high correlation. Interpolated: a short gap of up to ten frames, filled between two known positions; these are drawn as violet dots and the line does not go through them. Not tracked: the frame is left blank. We never invent a value.</aside>
+</section>
+
+<section id="results" data-transition="fade">
+<p class="eyebrow">Results</p>
+<h2 class="title">Density through the frames, six videos</h2>
+<img class="results" src="figures/results.png" alt="Six small charts of sum density from t minus 5 to t plus 25, one per video, same y scale; most stay flat between about 35,000 and 80,000; B3 has interpolated frames from t plus 9 to t plus 17">
+<p class="foot">One point per video, the one tracked longest. Dashed line = t. Same y-scale. Detected in 29–77% of the 31 frames; the rest by template matching or interpolation.</p>
+<aside>Finally, the results for all six videos, all on the same scale. The horizontal axis is frames counted from t, and the dashed line is t.
+
+For each video we show the point that was followed the longest. In all six videos it was followed in all thirty-one frames. But how often it was really detected, rather than template-tracked or interpolated, ranges from about thirty percent in B1 to almost eighty percent in B4. In B3 you can see a stretch of violet dots: there the point was interpolated for several frames.
+
+To sum up: we can follow one point on the vessel through the frames and turn it into a contrast curve. The hard part is matching the point to the next frame while the heart moves, and we handle that with motion prediction from neighbouring points, shape matching, and a careful fallback that leaves frames empty instead of guessing.
+
+Identity switches can still happen, so every curve should be checked in the platform, where you can click any cyan point to see its curve.
+
+Thank you. I am happy to take questions.</aside>
+</section>
+
+</body></html>

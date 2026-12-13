@@ -1,0 +1,38 @@
+<section id="pipeline" data-transition="fade">
+<p class="eyebrow">Method · overview</p>
+<h2 class="title">Six steps from video to density curve</h2>
+<p class="lede">Steps 1–4 run on each frame; step 5 links frames; step 6 gives the number that is plotted.</p>
+<div class="flow">
+<div class="step" style="--i:0"><p class="num">01</p><h3>Pick t</h3><p class="cap">Frame with the largest segmented vessel area.</p><p class="out">Window t−5 → t+25</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:1"><p class="num">02</p><h3>Segment</h3><p class="cap">nnU-Net mask; specks and holes under 64 px removed.</p><p class="out">Vessel mask</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:2"><p class="num">03</p><h3>Centerline</h3><p class="cap">Thin to 1 px, cut spurs under 15 px, marker every 5 px.</p><p class="out">Skeleton</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:3"><p class="num">04</p><h3>Bifurcations</h3><p class="cap">Junctions with exactly 3 branches, with branch angles and widths.</p><p class="out">Cyan points</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:4"><p class="num">05</p><h3>Match</h3><p class="cap">Link each point to the next frame by distance, angle and width.</p><p class="out">Same ID over time</p></div>
+<svg class="arrow" viewBox="0 0 26 26" aria-label="then"><path d="M4 13h16M14 6l7 7-7 7" fill="none" stroke="#0E7462" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="step" style="--i:5"><p class="num">06</p><h3>Measure</h3><p class="cap">Sum density in a 10 px circle at the point.</p><p class="out">Density curve</p></div>
+</div>
+<div class="notes">
+<div class="note"><h3>Why start at t</h3><p>The tree is fullest of contrast there, so most bifurcations are visible.</p></div>
+<div class="note"><h3>Repeated frames</h3><p>Screen recordings repeat ~55% of frames; a repeat reuses the earlier result.</p></div>
+<div class="note"><h3>No optical flow</h3><p>Points are re-detected in every frame and matched, not pushed by flow.</p></div>
+</div>
+<aside>Here is the whole method in six steps.
+
+One, pick t, the frame with the largest vessel area. We work from five frames before it to twenty-five frames after.
+
+Two, segment. An nnU-Net model marks every vessel pixel in every frame. We remove tiny specks and fill tiny holes, under sixty-four pixels.
+
+Three, centerline. We thin each vessel to a line one pixel wide, cut off short spurs, and place a point every five pixels along it.
+
+Four, bifurcations. Wherever exactly three branches meet, we have a bifurcation. For each one we keep the direction and the width of its three branches, a kind of fingerprint.
+
+Five, match. We link each bifurcation to the same bifurcation in the next frame, so it keeps the same ID over time. This is the hardest step, and I will come back to it.
+
+Six, measure. Around the matched point we sum how dark the pixels are inside a small circle. That gives one value per frame, and all the values together give the curve.
+
+Three notes at the bottom. We start at t because that is where the most bifurcations are visible. The videos are screen recordings, so about half of the frames are exact repeats, and a repeat simply reuses the result of the frame before. And we do not use optical flow: points are detected again in every frame and then matched.</aside>
+</section>

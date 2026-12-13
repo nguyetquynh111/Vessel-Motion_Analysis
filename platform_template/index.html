@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coronary bifurcation density review</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b1311;
+    --card: #0f1917;
+    --card-border: #1e3a32;
+    --panel: #0c1513;
+    --label-bg: #121d1b;
+    --ink: #f2f7f5;
+    --ink-2: #c3cfcb;
+    --ink-3: #93a39e;
+    --grid: #26332f;
+    --teal: #4fd8a4;
+    --line: #5fd6b0;
+    --point: #f2f7f5;
+    --amber: #f5c862;
+    --violet: #a493ff;
+    --cyan: #7fe3f5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 12px/1.35 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .notice { margin: 12px 15px 0; padding: 6px 10px; border: 1px solid #4b3b1a; background: #1d1810; color: var(--amber); font-size: 11px; }
+
+  main.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; padding: 15px; }
+  .card { background: var(--card); border: 1px solid var(--card-border); padding: 9px 13px 10px; outline: none; min-width: 0; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 7px; }
+  .eyebrow { color: var(--teal); font-size: 7.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+  .card h2 { margin: 1px 0 0; font-size: 12px; font-weight: 700; }
+  .frame-tag { color: var(--amber); font-size: 7.5px; font-weight: 700; white-space: nowrap; padding: 1px 40px 0 0; font-variant-numeric: tabular-nums; }
+
+  .panels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .panel { background: #000; min-width: 0; }
+  .panel .lbl { background: var(--label-bg); color: var(--ink-2); font-size: 7px; font-weight: 700; text-transform: uppercase; padding: 3px 5px; }
+  .viewport { aspect-ratio: 1.8; position: relative; }
+  .viewport canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .chart-box { margin-top: 14px; border: 1px solid #1d2e2a; background: var(--panel); }
+  .chart-box svg { display: block; width: 100%; height: 142px; cursor: pointer; }
+  .chart-box text { fill: var(--ink-3); font-size: 6px; font-variant-numeric: tabular-nums; }
+  .chart-box .axis-title { fill: var(--ink-2); font-size: 6.5px; }
+  .chart-box .sel-label { fill: var(--amber); font-weight: 700; font-size: 6px; }
+
+  .roi-state { color: var(--ink-2); font-size: 7px; font-weight: 700; margin-top: 11px; }
+</style>
+</head>
+<body>
+<div id="notice"></div>
+<main class="grid" id="grid"></main>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const D = window.DASHBOARD;
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const css = getComputedStyle(document.documentElement);
+  const C = name => css.getPropertyValue(name).trim();
+  const STATE_TEXT = { "2": "confirmed bifurcation density", "3": "template-tracked ROI density", "1": "interpolated ROI density", "0": "not tracked" };
+  const known = (c, i) => c.x[i] !== null && c.x[i] !== undefined;
+  const fmtInt = v => Math.round(v).toLocaleString("en-US");
+  let Y_MAX = 1;
+
+  const el = (tag, attrs = {}, parent) => {
+    const node = tag.startsWith("svg:") ? document.createElementNS(SVGNS, tag.slice(4)) : document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "text") node.textContent = v; else node.setAttribute(k, v);
+    }
+    if (parent) parent.appendChild(node);
+    return node;
+  };
+
+  document.title = D.title;
+  if (D.skipped && D.skipped.length) {
+    el("div", { class: "notice", text: "Skipped: " + D.skipped.map(s => `${s.directory} (${s.error})`).join("; ") }, document.getElementById("notice"));
+  }
+
+  class Card {
+    constructor(meta) {
+      this.v = window.VESSEL_DATA[meta.id];
+      this.idx = this.v.reference - this.v.start;      // local frame index; source = start + idx
+      this.cache = new Map();
+      this.c = [...this.v.candidates].sort((a, b) => b.tracked_fraction - a.tracked_fraction || b.strength - a.strength)[0] || null;
+      this.build();
+      this.render();
+    }
+
+    get source() { return this.v.start + this.idx; }
+
+    build() {
+      const v = this.v;
+      this.root = el("section", { class: "card", tabindex: "0", "aria-label": `Video ${v.number}: ${v.title}` }, document.getElementById("grid"));
+      const head = el("div", { class: "card-head" }, this.root);
+      const left = el("div", {}, head);
+      el("div", { class: "eyebrow", text: `Video ${v.number}` }, left);
+      el("h2", { text: `${v.title} temporal refined` }, left);
+      this.tag = el("div", { class: "frame-tag" }, head);
+
+      const panels = el("div", { class: "panels" }, this.root);
+      this.views = ["Original", "AI overlay", "Segmentation mask"].map((label, i) => {
+        const p = el("div", { class: "panel" }, panels);
+        el("div", { class: "lbl", text: label }, p);
+        const vp = el("div", { class: "viewport" }, p);
+        const canvas = el("canvas", { role: "img", "aria-label": `${label}, video ${v.number}` }, vp);
+        let view;
+        canvas.addEventListener("click", e => this.onPick(view, e));
+        canvas.addEventListener("mousemove", e => { canvas.style.cursor = this.pick(view, e) ? "pointer" : "default"; });
+        view = { kind: i, canvas, vp };
+        return view;
+      });
+      this.tint = document.createElement("canvas");
+      [this.tint.width, this.tint.height] = v.thumb;
+
+      this.box = el("div", { class: "chart-box" }, this.root);
+      this.svg = el("svg:svg", { role: "img" }, this.box);
+      this.svg.addEventListener("click", e => { this.setIdx(this.idxAt(e)); this.root.focus({ preventScroll: true }); });
+      this.stateLine = el("div", { class: "roi-state" }, this.root);
+
+      this.root.addEventListener("keydown", e => {
+        if (e.key === "ArrowRight") { this.setIdx(this.idx + 1); e.preventDefault(); }
+        if (e.key === "ArrowLeft") { this.setIdx(this.idx - 1); e.preventDefault(); }
+      });
+      const ro = new ResizeObserver(() => { this.renderPanels(); this.renderChart(); });
+      ro.observe(this.box);
+      this.views.forEach(view => ro.observe(view.vp));
+    }
+
+    images(idx) {
+      if (!this.cache.has(idx)) {
+        const id = String(this.v.start + idx).padStart(6, "0");
+        const entry = { o: new Image(), m: new Image() };
+        entry.o.src = `assets/${this.v.id}/${id}_o.jpg`;
+        entry.m.src = `assets/${this.v.id}/${id}_m.png`;
+        for (const img of [entry.o, entry.m]) img.onload = () => { if (this.idx === idx) this.renderPanels(); };
+        this.cache.set(idx, entry);
+        if (this.cache.size > 160) this.cache.delete(this.cache.keys().next().value);
+      }
+      return this.cache.get(idx);
+    }
+
+    setIdx(i) {
+      const n = this.v.length;
+      this.idx = Math.max(0, Math.min(n - 1, i));
+      for (let k = 1; k <= 4; k++) if (this.idx + k < n) this.images(this.idx + k);
+      this.render();
+    }
+
+    render() {
+      this.tag.textContent = `Displayed frame ${this.idx + 1} · source ${this.source}`;
+      this.renderPanels();
+      this.renderChart();
+      const st = this.c ? this.c.state[this.idx] : "0";
+      this.stateLine.textContent = `ROI state: ${this.c ? STATE_TEXT[st] : "no bifurcation"}`;
+    }
+
+    fit(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const [tw, th] = this.v.thumb;
+      const k = Math.min(w / tw, h / th);
+      return { dpr, k, ox: (w - tw * k) / 2, oy: (h - th * k) / 2, w, h };
+    }
+
+    renderPanels() {
+      const imgs = this.images(this.idx);
+      const [tw, th] = this.v.thumb;
+      const ready = img => img.complete && img.naturalWidth > 0;
+      for (const view of this.views) {
+        const ctx = view.canvas.getContext("2d");
+        const g = this.fit(view.canvas);
+        view.geom = g;
+        ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, g.w, g.h);
+        ctx.save();
+        ctx.translate(g.ox, g.oy);
+        ctx.scale(g.k, g.k);
+        if (view.kind !== 2 && ready(imgs.o)) ctx.drawImage(imgs.o, 0, 0, tw, th);
+        if (view.kind === 1 && ready(imgs.m)) {
+          const t = this.tint.getContext("2d");
+          t.globalCompositeOperation = "source-over";
+          t.clearRect(0, 0, tw, th);
+          t.drawImage(imgs.m, 0, 0, tw, th);
+          t.globalCompositeOperation = "source-in";
+          t.fillStyle = "#7cc85a";
+          t.fillRect(0, 0, tw, th);
+          ctx.globalAlpha = 0.85;
+          ctx.drawImage(this.tint, 0, 0);
+          ctx.globalAlpha = 1;
+        }
+        if (view.kind === 2 && ready(imgs.m)) ctx.drawImage(imgs.m, 0, 0, tw, th);
+        ctx.restore();
+        this.drawAnnotations(ctx, g);
+      }
+    }
+
+    drawAnnotations(ctx, g) {
+      const i = this.idx, P = (x, y) => [g.ox + x * g.k, g.oy + y * g.k];
+      // Bifurcations tracked in this frame: small cyan rings (no centerline markers).
+      const r = 1.6;
+      ctx.strokeStyle = C("--cyan");
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      for (const b of this.v.candidates) {
+        if (!known(b, i)) continue;
+        const [x, y] = P(b.x[i], b.y[i]);
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, 2 * Math.PI);
+      }
+      ctx.stroke();
+
+      // Selected cyan point (the one whose density is charted): amber ring around it, violet when not confirmed.
+      const c = this.c;
+      if (!c || !known(c, i)) return;
+      const [x, y] = P(c.x[i], c.y[i]);
+      ctx.strokeStyle = c.state[i] === "2" ? C("--amber") : C("--violet");
+      ctx.lineWidth = 1.6;
+      // Ring = the density ROI itself (roi_radius px in the full-resolution frame), never smaller than the cyan point.
+      const roi = (this.v.parameters.roi_radius || 20) * this.v.scale * g.k;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(roi, 3.2), 0, 2 * Math.PI); ctx.stroke();
+    }
+
+    // Nearest cyan point under the pointer (within 7 screen px), or null.
+    pick(view, e) {
+      const g = view.geom, i = this.idx;
+      if (!g) return null;
+      const rect = view.canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      let best = null, bestD = 7;
+      for (const b of this.v.candidates) {
+        if (!known(b, i)) continue;
+        const d = Math.hypot(g.ox + b.x[i] * g.k - mx, g.oy + b.y[i] * g.k - my);
+        if (d < bestD) { best = b; bestD = d; }
+      }
+      return best;
+    }
+
+    onPick(view, e) {
+      const b = this.pick(view, e);
+      if (b && b !== this.c) { this.c = b; this.render(); }
+    }
+
+    idxAt(e) {
+      const { pad, width } = this.geom, n = this.v.length;
+      const rect = this.svg.getBoundingClientRect();
+      const px = (e.clientX - rect.left) * (width / rect.width);
+      return Math.max(0, Math.min(n - 1, Math.round((px - pad.l) / (width - pad.l - pad.r) * (n - 1))));
+    }
+
+    renderChart() {
+      const svg = this.svg, v = this.v, c = this.c;
+      const width = Math.max(320, this.box.clientWidth), height = 142;
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.innerHTML = "";
+      const pad = { l: Math.round(width * 0.22), r: Math.round(width * 0.165), t: 12, b: 26 };
+      this.geom = { pad, width };
+      if (!c) return;
+      svg.setAttribute("aria-label", `Sum density by source frame, video ${v.number}`);
+      const n = v.length, s0 = v.start, s1 = v.start + n - 1;
+      const X = src => pad.l + (s1 === s0 ? 0.5 : (src - s0) / (s1 - s0)) * (width - pad.l - pad.r);
+      const Y = val => pad.t + (1 - Math.min(val, Y_MAX) / Y_MAX) * (height - pad.t - pad.b);
+
+      // 5 horizontal and 5 vertical grid lines, evenly spaced.
+      for (let k = 0; k <= 4; k++) {
+        const val = Y_MAX * k / 4, y = Y(val);
+        el("svg:line", { x1: pad.l, x2: width - pad.r, y1: y, y2: y, stroke: C("--grid") }, svg);
+        el("svg:text", { x: pad.l - 8, y: y + 2, "text-anchor": "end", text: fmtInt(val) }, svg);
+        const src = Math.round(s0 + (s1 - s0) * k / 4), x = pad.l + (width - pad.l - pad.r) * k / 4;
+        el("svg:line", { x1: x, x2: x, y1: pad.t, y2: height - pad.b, stroke: C("--grid") }, svg);
+        el("svg:text", { x, y: height - pad.b + 9, "text-anchor": "middle", text: src }, svg);
+      }
+      el("svg:text", { class: "axis-title", x: (pad.l + width - pad.r) / 2, y: height - pad.b + 16, "text-anchor": "middle", text: "Source frame" }, svg);
+
+      // Line joins consecutive confirmed / template-tracked frames; interpolated frames are violet dots only.
+      const d = c.sum_density, solid = st => st === "2" || st === "3";
+      let run = [];
+      const flush = () => {
+        if (run.length > 1) el("svg:polyline", { points: run.join(" "), fill: "none", stroke: C("--line"), "stroke-width": 1.3, "stroke-linejoin": "round" }, svg);
+        run = [];
+      };
+      for (let i = 0; i < n; i++) {
+        if (solid(c.state[i])) run.push(`${X(s0 + i).toFixed(1)},${Y(d[i]).toFixed(1)}`); else flush();
+      }
+      flush();
+      const r = Math.max(0.8, Math.min(1.6, (width - pad.l - pad.r) / n / 3));
+      for (let i = 0; i < n; i++) {
+        const st = c.state[i];
+        if (st === "0") continue;
+        el("svg:circle", { cx: X(s0 + i), cy: Y(d[i]), r, fill: st === "1" ? C("--violet") : C("--point") }, svg);
+      }
+
+      // Selected frame: amber dashed guide, ring and label.
+      const sx = X(this.source), st = c.state[this.idx];
+      const sy = st === "0" ? height - pad.b : Y(d[this.idx]);
+      el("svg:line", { x1: sx, x2: sx, y1: pad.t, y2: height - pad.b, stroke: C("--amber"), "stroke-width": 1, "stroke-dasharray": "3 2" }, svg);
+      el("svg:circle", { cx: sx, cy: sy, r: 4, fill: C("--panel"), stroke: C("--amber"), "stroke-width": 1.3 }, svg);
+      el("svg:circle", { cx: sx, cy: sy, r: 1.6, fill: st === "2" || st === "3" ? C("--point") : "#f0b6d8" }, svg);
+      el("svg:text", { class: "sel-label", x: Math.min(sx + 6, width - pad.r - 40), y: sy - 6, text: `Frame ${this.source}` }, svg);
+    }
+  }
+
+  // Per-video data files are plain scripts so the page also works from file://.
+  let pending = D.videos.length;
+  for (const meta of D.videos) {
+    const s = document.createElement("script");
+    s.src = `data/${meta.id}.js`;
+    s.onload = s.onerror = () => {
+      if (--pending) return;
+      // Shared y-scale: global maximum over every video and bifurcation, split into 4 equal steps.
+      const all = Object.values(window.VESSEL_DATA || {}).flatMap(v => v.candidates.map(c => Math.max(...c.sum_density)));
+      Y_MAX = Math.max(1000, Math.ceil(Math.max(...all, 0) * 1.02 / 4000) * 4000);
+      for (const m of D.videos) {
+        if (window.VESSEL_DATA && window.VESSEL_DATA[m.id]) new Card(m);
+        else el("div", { class: "notice", text: `Could not load data for ${m.title}` }, document.getElementById("notice"));
+      }
+    };
+    document.head.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>

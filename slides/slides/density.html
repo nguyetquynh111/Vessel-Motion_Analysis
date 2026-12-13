@@ -1,0 +1,23 @@
+<section id="density" data-transition="fade">
+<p class="eyebrow">Method · the measured value</p>
+<h2 class="title">What one point on the chart means</h2>
+<div class="defRow">
+<div class="defLeft">
+<img src="/_blob/833c57d973417a40eccb6623412da3d0" alt="Chosen cyan point with the 10 pixel density circle in amber, about one vessel wide">
+<p class="formula">Σ (255 − I), r ≤ 10 px</p>
+<p class="cap">I = grey value 0–255. The circle is 20 px across, about one vessel width (6–15 px). Darker vessel, more contrast, higher sum.</p>
+</div>
+<table class="states">
+<tr><th>Point on the chart</th><th>Where the position comes from</th></tr>
+<tr><td class="k">Detected</td><td>A bifurcation found in this frame and matched to the track.</td></tr>
+<tr><td class="k">Template-tracked</td><td>No match; the patch from the last detection found again (NCC ≥ 0.8).</td></tr>
+<tr><td class="v">Interpolated</td><td>Gap of up to 10 frames; position between known ones. Violet dot, no line.</td></tr>
+<tr><td class="k">Not tracked</td><td>Left blank, never guessed.</td></tr>
+</table>
+</div>
+<aside>What exactly is one point on the chart?
+
+On the left: the value is the sum of two hundred fifty-five minus the grey value, over every pixel inside the amber circle. The circle has a radius of ten pixels, so twenty pixels across, about one vessel width. A darker vessel, meaning more contrast, gives a higher value. Because the circle is the same size in every frame, values can be compared over time.
+
+On the right is where the position in each frame comes from. Detected: the bifurcation was found in that frame and matched. Template-tracked: no bifurcation matched, but the image patch from the last detection was found again with a high correlation. Interpolated: a short gap of up to ten frames, filled between two known positions; these are drawn as violet dots and the line does not go through them. Not tracked: the frame is left blank. We never invent a value.</aside>
+</section>

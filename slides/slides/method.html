@@ -1,0 +1,21 @@
+<section id="method" data-transition="fade">
+<p class="eyebrow">Method · one frame</p>
+<h2 class="title">From one video frame to a density value</h2>
+<div class="figs">
+<div class="fig" style="--i:0"><img class="shot whole" src="/_blob/e101b642ea768e9d1a3cb967f87642ae" alt="Angiogram frame t with an amber box around one bifurcation"><div class="body"><p class="num">01</p><h3>Frame t</h3><p class="cap">Largest vessel tree in the video (frame 50).</p></div></div>
+<div class="fig" style="--i:1"><img class="shot whole" src="/_blob/08be8ab0f6667c09ed37e180c3b87adc" alt="The same frame with the segmented vessels in green"><div class="body"><p class="num">02</p><h3>Segment</h3><p class="cap">nnU-Net vessel mask (green).</p></div></div>
+<div class="fig" style="--i:2"><img class="shot" src="/_blob/88b8295797b89a39a6931d416955174d" alt="Zoomed mask with the centerline as a white line, cyan points split from it every 5 pixels, and the 10 pixel density circle in amber around the chosen point"><div class="body"><p class="num">03</p><h3>Centerline</h3><p class="cap">White line = centerline. Cyan = its points, every 5 px. Amber = 10 px ROI.</p></div></div>
+<div class="fig" style="--i:3"><img class="shot" src="/_blob/833c57d973417a40eccb6623412da3d0" alt="Zoomed original image with the 10 pixel density circle around the chosen point"><div class="body"><p class="num">04</p><h3>Measure</h3><p class="cap">Σ (255 − pixel) inside the amber 10 px circle.</p></div></div>
+</div>
+<aside>This slide shows the same steps on one real frame, video B4 at frame fifty, which is t.
+
+Picture one is the raw frame. The amber box marks the area we zoom into for pictures three and four.
+
+Picture two is the segmentation. Everything green is vessel according to the model. The straight vertical line is the catheter.
+
+Picture three is the zoom. The grey shape is the vessel mask, the white line is its centerline, and the cyan points are placed along that line every five pixels. The amber circle is around the point we follow, here a bifurcation where three branches meet.
+
+Picture four is the same spot on the original image. The amber circle has a radius of ten pixels, about the width of the vessel. We take every pixel inside it, compute two hundred fifty-five minus its grey value, and add them up. A darker vessel, meaning more contrast, gives a bigger number.
+
+So one frame gives one number. The difficult part is doing it on the same spot in the next frame, because the heart keeps moving.</aside>
+</section>

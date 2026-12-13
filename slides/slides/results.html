@@ -1,0 +1,15 @@
+<section id="results" data-transition="fade">
+<p class="eyebrow">Results</p>
+<h2 class="title">Density through the frames, six videos</h2>
+<img class="results" src="/_blob/7fbe026373fe61c86a01f1eaba3dc99e" alt="Six small charts of sum density from t minus 5 to t plus 25, one per video, same y scale; most stay flat between about 35,000 and 80,000; B3 has interpolated frames from t plus 9 to t plus 17">
+<p class="foot">One point per video, the one tracked longest. Dashed line = t. Same y-scale. Detected in 29–77% of the 31 frames; the rest by template matching or interpolation.</p>
+<aside>Finally, the results for all six videos, all on the same scale. The horizontal axis is frames counted from t, and the dashed line is t.
+
+For each video we show the point that was followed the longest. In all six videos it was followed in all thirty-one frames. But how often it was really detected, rather than template-tracked or interpolated, ranges from about thirty percent in B1 to almost eighty percent in B4. In B3 you can see a stretch of violet dots: there the point was interpolated for several frames.
+
+To sum up: we can follow one point on the vessel through the frames and turn it into a contrast curve. The hard part is matching the point to the next frame while the heart moves, and we handle that with motion prediction from neighbouring points, shape matching, and a careful fallback that leaves frames empty instead of guessing.
+
+Identity switches can still happen, so every curve should be checked in the platform, where you can click any cyan point to see its curve.
+
+Thank you. I am happy to take questions.</aside>
+</section>

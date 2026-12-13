@@ -1,0 +1,40 @@
+<section id="tracking" data-transition="fade">
+<p class="eyebrow">Method · through the frames</p>
+<h2 class="title">Following one point from t − 5 to t + 25</h2>
+<div class="strip8">
+<div class="frame" style="--i:0"><img src="/_blob/0c5cc0de575e1cf8a939a98fde35c320" alt="Frame 45, point detected, amber circle"><p class="flabel"><b>45</b> · t − 5</p></div>
+<div class="frame" style="--i:1"><img src="/_blob/7ab349c6ee52e64481362de4ddaa2c8a" alt="Frame 50, point detected, amber circle"><p class="flabel"><b>50</b> · t</p></div>
+<div class="frame" style="--i:2"><img src="/_blob/0c48b58e58a0407744d02f2795e091f0" alt="Frame 51, point detected, amber circle"><p class="flabel"><b>51</b> · t + 1</p></div>
+<div class="frame" style="--i:3"><img src="/_blob/b5ce30f861e5e3e75baf5b48b1db020a" alt="Frame 56, point detected, amber circle"><p class="flabel"><b>56</b> · t + 6</p></div>
+<div class="frame" style="--i:4"><img src="/_blob/140e1db8a5d7c54ba4742e833998d674" alt="Frame 62, point detected, amber circle"><p class="flabel"><b>62</b> · t + 12</p></div>
+<div class="frame" style="--i:5"><img src="/_blob/acd28004db0493970b26ec9246b007d6" alt="Frame 68, point kept by template matching, violet circle"><p class="flabel"><b>68</b> · t + 18</p></div>
+<div class="frame" style="--i:6"><img src="/_blob/59629c8cb6d99b34b605ee9329f6d4b0" alt="Frame 72, point kept by template matching, violet circle"><p class="flabel"><b>72</b> · t + 22</p></div>
+<div class="frame" style="--i:7"><img src="/_blob/8b14349cecce75eb6c5e20a3a7ba4595" alt="Frame 75, point detected, amber circle"><p class="flabel"><b>75</b> · t + 25</p></div>
+</div>
+<p class="legendLine">Video B4, point B15, crops centred on it. <span class="amber">Amber</span>: found as a bifurcation. <span class="violet">Violet</span>: kept by template matching.</p>
+<div class="steps4">
+<div class="note"><h3>1 · Detect</h3><p>Each new frame: find every point where 3 branches meet.</p></div>
+<div class="note"><h3>2 · Predict</h3><p>Clearly matching neighbours show how the heart moved; shift the point too.</p></div>
+<div class="note"><h3>3 · Match</h3><p>Within 25 px of the prediction: closest position, branch angles, widths.</p></div>
+<div class="note"><h3>4 · If missed</h3><p>Search the old image patch (violet); fill gaps ≤ 10 frames; else blank.</p></div>
+</div>
+<div class="chartRow">
+<img class="chart" src="/_blob/f14a54796557c8587758113f1e6fe4ab" alt="Sum density of B15 from frame 45 to 75, about 51,000 to 56,000; dashed line at t">
+<p>Density in the circle, every frame. Only 12 of the 31 frames are new images; the screen recording repeats the rest, and a repeat reuses the earlier result.</p>
+</div>
+<aside>This is the key slide: how we keep following the same point while the heart moves.
+
+The eight pictures are the same point, B15 in video B4, from five frames before t to twenty-five frames after. Each picture is centred on the point. Amber means we found it again as a bifurcation in that frame. Violet, at t plus eighteen and t plus twenty-two, means we could not find it as a bifurcation, but we still found the same image patch.
+
+Here is how we go from one frame to the next, in four steps.
+
+One, detect. In every new frame we find all bifurcations again, from scratch.
+
+Two, predict. Between t and t plus one, for example, the heart moved this point by about twenty-five pixels. So looking where it was is not enough. Instead, we look at the neighbouring points that are easy to match, because they are close and have the same shape. They tell us how this part of the heart moved, and we shift our point the same way. In that example the prediction ended up less than five pixels from the right answer.
+
+Three, match. We only consider points within twenty-five pixels of the prediction, and we pick the one whose position, branch angles and branch widths are closest. All points are assigned together, so two tracks can never take the same point.
+
+Four, if nothing matches. We search for the small image patch around its last position. If that also fails, we fill short gaps of up to ten frames, and otherwise we leave the frame empty rather than guess.
+
+The chart shows the result: density in the amber circle for every frame. One last detail: only twelve of these thirty-one frames are new images. The rest are repeats from the screen recording and reuse the earlier result.</aside>
+</section>

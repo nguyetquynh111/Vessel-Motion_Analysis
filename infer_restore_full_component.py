@@ -70,10 +70,11 @@ import SimpleITK as sitk
 import torch
 
 from nnunet_adapter import ModelConfig, build_predict_command, discover_model
+from nnunet_adapter.preprocess import preprocess_frame
 
 
 ROOT = Path(__file__).resolve().parent
-NNUNET_RESULTS = ROOT / "nnUNet_results"
+NNUNET_RESULTS = Path(os.environ.get("VESSEL_NNUNET_RESULTS", ROOT / "nnUNet_results"))
 RAFT_ROOT = ROOT / "denver" / "RAFT"
 PNG_PATTERN = "[0-9][0-9][0-9][0-9][0-9][0-9].png"
 FLOW_TAG = 202021.25
@@ -232,15 +233,6 @@ def decode_frames(input_path: Path, logger: logging.Logger) -> tuple[list[np.nda
         raise RuntimeError(f"Decoded {len(frames)} frames, container reports {reported_count}")
     logger.info("Decoded %d frames, %dx%d, %.6g FPS", len(frames), frames[0].shape[1], frames[0].shape[0], fps)
     return frames, fps
-
-
-def preprocess_frame(frame: np.ndarray) -> np.ndarray:
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    low, high = float(gray.min()), float(gray.max())
-    if high > low:
-        gray = np.clip((gray.astype(np.float32) - low) * (255.0 / (high - low)), 0, 255).astype(np.uint8)
-    gray = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(gray)
-    return cv2.GaussianBlur(gray, (0, 0), sigmaX=1.0, sigmaY=1.0)
 
 
 def nnunet_environment() -> dict[str, str]:
